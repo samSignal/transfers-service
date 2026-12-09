@@ -33,6 +33,32 @@ I focused on backend (a clean, validated API with thorough tests) because it's m
 - No cascading deletes: nothing is removed automatically when a parent row is deleted.
 - Query (b) counts only PENDING and PAID transfers, because FAILED and CANCELLED moved no money.
 
+## Fee calculation fix
+
+The colleague's `calculate_fee` had these bugs. The new `app/fees.py` fixes each one:
+
+- `amount * 0.3` charged 30%. Fixed: `FEE_RATE = Decimal("0.03")`.
+- A float rate and float amounts are inexact. Fixed: Decimal only, and a float raises `TypeError`.
+- `fee == 2` compared instead of assigning, so the minimum was never applied. Fixed: `max(fee, MINIMUM_FEE)`.
+- `round(fee)` rounded to whole dollars. Fixed: `quantize` to cents.
+- Python's `round` is half-to-even. Fixed: `ROUND_HALF_UP`.
+- No type check. Fixed: a clear `TypeError` for non-Decimal input.
+
+The 10 to 1000 range check is not in `calculate_fee`. It lives in the API.
+
+## How to run the tests
+
+From the project folder, in PowerShell (Python 3.12):
+
+```
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Use `python -m pytest` (not plain `pytest`) so Python can find the `app` package.
+
 ## Not finished yet
 
 _To be filled in._
