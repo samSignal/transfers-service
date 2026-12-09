@@ -11,8 +11,13 @@ I focused on backend (a clean, validated API with thorough tests) because it's m
 - `db/schema.sql` - the brief's `schema.sql` (tables, constraints, indexes).
 - `db/seed.sql` - sample data.
 - `queries.sql` - the brief's `queries.sql`, kept in the repo root.
-- `app/` - the API code (not written yet).
-- `tests/` - automated tests (not written yet).
+- `app/fees.py` - the fixed fee calculation.
+- `app/config.py` - settings read from environment variables (`DATABASE_URL`).
+- `app/db.py` - opens a database connection for one request.
+- `app/models.py` - Pydantic models for requests, responses and errors.
+- `app/` - the API routes are not written yet.
+- `tests/test_fees.py` - fee unit tests. API tests are not written yet.
+- `requirements.txt` / `requirements-dev.txt` - pinned dependencies (app / development).
 
 ## Sample data
 
