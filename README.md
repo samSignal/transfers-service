@@ -150,6 +150,4 @@ The 10 to 1000 range check is not in `calculate_fee`. It lives in the API (and i
 - mypy, coverage and pre-commit are not set up. CI runs ruff and pytest only.
 - The web page has one automated test (it is served and hidden from `/docs`). Its JavaScript is not tested automatically.
 
-## Time spent
 
-About 5 hours.
