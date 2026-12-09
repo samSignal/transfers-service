@@ -15,7 +15,8 @@ I focused on backend (a clean, validated API with thorough tests) because it's m
 - `app/config.py` - settings read from environment variables (`DATABASE_URL`).
 - `app/db.py` - opens a database connection for one request.
 - `app/models.py` - Pydantic models for requests, responses and errors.
-- `app/` - the API routes are not written yet.
+- `app/transfers.py` - the database logic (create, get, cancel, list), as plain functions.
+- `app/main.py` - the FastAPI app: thin routes and error handlers.
 - `tests/test_fees.py` - fee unit tests. API tests are not written yet.
 - `requirements.txt` / `requirements-dev.txt` - pinned dependencies (app / development).
 
@@ -34,6 +35,32 @@ I focused on backend (a clean, validated API with thorough tests) because it's m
 
 - **Atomic cancel:** cancelling is one SQL statement, `UPDATE transfers SET status = 'CANCELLED' WHERE id = %s AND status = 'PENDING'`. The status check and the change happen together, so two requests at the same time cannot both cancel the same transfer, and a transfer that has just been paid cannot be cancelled. If no row is updated, a second lookup tells "not found" (404) from "not PENDING" (409).
 - **Plain functions:** `app/transfers.py` holds the database logic and raises `NotFound`, `Conflict` or `ValidationFailed`. The routes turn these into 404, 409 and 400.
+
+## Endpoints
+
+| Method | Path | What it does | Success | Errors |
+|---|---|---|---|---|
+| GET | `/health` | Checks the service and runs `SELECT 1` on the database | 200 | 503 |
+| POST | `/transfers` | Creates a PENDING transfer with fee and total | 201 | 400 |
+| GET | `/transfers/{id}` | Returns one transfer | 200 | 400, 404 |
+| PATCH | `/transfers/{id}/cancel` | Cancels a PENDING transfer | 200 | 400, 404, 409 |
+| GET | `/customers/{id}/transfers?status=` | Lists a customer's transfers, newest first | 200 | 400, 404 |
+
+Interactive docs with examples are at `/docs` when the service is running.
+
+## Error format
+
+Every error uses the same JSON shape. `field` names the bad input, or is `null`.
+
+```json
+{"error": "amount: Input should be greater than or equal to 10", "field": "amount"}
+```
+
+- **400** - invalid input: bad body, bad id, bad `status`, unknown customer, or a recipient that is not the customer's.
+- **404** - the transfer or customer does not exist (or the URL is unknown).
+- **409** - the transfer is not PENDING, so it cannot be cancelled.
+- **503** - `/health` only: the database cannot be reached.
+- **500** - unexpected error. The client only sees `{"error": "internal error", "field": null}`; the details go to the server log.
 
 ## Assumptions
 
