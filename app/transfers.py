@@ -27,9 +27,7 @@ class ValidationFailed(Exception):
         self.field = field
 
 
-def create_transfer(
-    conn: Connection, customer_id: int, recipient_id: int, amount: Decimal
-) -> Row:
+def create_transfer(conn: Connection, customer_id: int, recipient_id: int, amount: Decimal) -> Row:
     """Save a new PENDING transfer and return it."""
     customer = conn.execute("SELECT id FROM customers WHERE id = %s", (customer_id,)).fetchone()
     if customer is None:

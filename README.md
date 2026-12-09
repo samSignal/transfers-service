@@ -1,5 +1,7 @@
 # transfers-service
 
+[![CI](https://github.com/samSignal/transfers-service/actions/workflows/ci.yml/badge.svg)](https://github.com/samSignal/transfers-service/actions/workflows/ci.yml)
+
 First version of a simple money-transfer service (FastAPI + PostgreSQL).
 
 ## Quick start
@@ -36,6 +38,8 @@ I focused on backend (a clean, validated API with thorough tests) because it's m
 - `Dockerfile` - builds the API image (non-root user, no dev tools).
 - `.dockerignore` - keeps `.env`, `.git`, tests and the venv out of the image.
 - `.env.example` - template for the settings in `.env` (fake values only).
+- `pyproject.toml` - Ruff (lint and format) and pytest settings.
+- `.github/workflows/ci.yml` - the CI workflow.
 
 ## Sample data
 
@@ -116,6 +120,10 @@ python -m pytest
 - Use `python -m pytest` (not plain `pytest`) so Python can find the `app` package.
 - Start the database first (see "Run the database"). The API tests run against the real PostgreSQL on `127.0.0.1` and read `DATABASE_URL` from `.env`. If the database cannot be reached they are skipped with a message, and the fee tests still run.
 - Each API test creates its own customer, recipient and transfers, and deletes them afterwards, so the sample data is left untouched.
+
+## Continuous integration
+
+On every push and pull request, GitHub Actions starts a PostgreSQL 16 database, loads `db/schema.sql` and `db/seed.sql`, runs `ruff check .` and `ruff format --check .`, then runs the full pytest suite.
 
 ## Run the database
 
