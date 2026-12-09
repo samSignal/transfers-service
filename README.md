@@ -30,6 +30,11 @@ I focused on backend (a clean, validated API with thorough tests) because it's m
 - **Composite foreign key** on `transfers (recipient_id, customer_id)` proves the recipient belongs to the customer making the transfer.
 - **ON DELETE RESTRICT** on every foreign key, so a customer or recipient with transfers cannot be deleted and financial history is kept.
 
+## API design
+
+- **Atomic cancel:** cancelling is one SQL statement, `UPDATE transfers SET status = 'CANCELLED' WHERE id = %s AND status = 'PENDING'`. The status check and the change happen together, so two requests at the same time cannot both cancel the same transfer, and a transfer that has just been paid cannot be cancelled. If no row is updated, a second lookup tells "not found" (404) from "not PENDING" (409).
+- **Plain functions:** `app/transfers.py` holds the database logic and raises `NotFound`, `Conflict` or `ValidationFailed`. The routes turn these into 404, 409 and 400.
+
 ## Assumptions
 
 - Customers and recipients have a name only (the brief lists no other details).
