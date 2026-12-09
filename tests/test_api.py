@@ -1,8 +1,10 @@
 from decimal import Decimal
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app.db import get_connection
+from app.main import app
 
 MISSING = object()  # marks a field that must be left out of the request body
 UNKNOWN_ID = 999_999_999  # an id that no test data will ever use
@@ -209,9 +211,49 @@ def test_list_transfers_unknown_customer_is_404(client):
         pytest.param("GET", "/transfers/0", "transfer_id", id="get-transfer"),
         pytest.param("PATCH", "/transfers/0/cancel", "transfer_id", id="cancel-transfer"),
         pytest.param("GET", "/customers/0/transfers", "customer_id", id="list-transfers"),
+        pytest.param("GET", "/customers/0/recipients", "customer_id", id="list-recipients"),
     ],
 )
 def test_path_id_of_zero_is_400(client, method, url, bad_field):
     response = client.request(method, url)
 
     assert_error(response, 400, bad_field)
+
+
+def test_list_customers_returns_id_and_name_only(client, make_customer):
+    ids = make_customer()
+
+    response = client.get("/customers")
+
+    assert response.status_code == 200
+    assert {"id": ids["customer_id"], "name": "Test Customer"} in response.json()
+    assert all(set(customer) == {"id", "name"} for customer in response.json())
+
+
+def test_list_recipients_returns_only_that_customers_recipients(client, make_customer):
+    mine = make_customer()
+    other = make_customer()
+
+    response = client.get(f"/customers/{mine['customer_id']}/recipients")
+
+    assert response.status_code == 200
+    assert response.json() == [{"id": mine["recipient_id"], "name": "Test Recipient"}]
+    assert other["recipient_id"] not in [r["id"] for r in response.json()]
+
+
+def test_list_recipients_unknown_customer_is_404(client):
+    response = client.get(f"/customers/{UNKNOWN_ID}/recipients")
+
+    assert_error(response, 404, None)
+
+
+def test_home_page_is_html_and_hidden_from_docs():
+    # Needs no database, so it does not use the `client` fixture.
+    web = TestClient(app)
+
+    response = web.get("/")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "<title>Transfers</title>" in response.text
+    assert "/" not in web.get("/openapi.json").json()["paths"]
