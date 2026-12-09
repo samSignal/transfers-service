@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      # ${NAME:?message} stops compose with a clear error if .env is missing the value.
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+    ports:
+      # 127.0.0.1 means only this computer can reach the database, not the network.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Keeps the data when the container is removed.
+      - db_data:/var/lib/postgresql/data
+      # Run once, in name order, the first time the database is created. :ro = read-only.
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      # $$ stops compose from replacing the variable; the shell inside the container fills it in.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db_data:

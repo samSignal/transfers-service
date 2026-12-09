@@ -19,6 +19,8 @@ I focused on backend (a clean, validated API with thorough tests) because it's m
 - `app/main.py` - the FastAPI app: thin routes and error handlers.
 - `tests/test_fees.py` - fee unit tests. API tests are not written yet.
 - `requirements.txt` / `requirements-dev.txt` - pinned dependencies (app / development).
+- `docker-compose.yml` - starts the PostgreSQL database (the API service is not added yet).
+- `.env.example` - template for the settings in `.env` (fake values only).
 
 ## Sample data
 
@@ -95,6 +97,29 @@ python -m pytest
 ```
 
 Use `python -m pytest` (not plain `pytest`) so Python can find the `app` package.
+
+## Run the database
+
+Needs Docker Desktop. In PowerShell, from the project folder:
+
+```
+Copy-Item .env.example .env
+```
+
+Open `.env` and replace `change-me` with a password of your own (in both `POSTGRES_PASSWORD` and `DATABASE_URL`). `.env` is not committed.
+
+```
+docker compose up -d db
+docker compose ps
+```
+
+Wait until `db` shows `healthy`. On the first start the database runs `db/schema.sql` and then `db/seed.sql`. To run the three queries:
+
+```
+Get-Content queries.sql | docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+The schema and sample data load only when the data volume is new. To wipe the database and load them again: `docker compose down -v`, then `docker compose up -d db`.
 
 ## Not finished yet
 
