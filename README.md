@@ -107,11 +107,15 @@ From the project folder, in PowerShell (Python 3.12):
 ```
 py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
-python -m pip install -r requirements-dev.txt
+python -m pip install -r requirements.txt -r requirements-dev.txt
+Copy-Item .env.example .env
+docker compose up -d db
 python -m pytest
 ```
 
-Use `python -m pytest` (not plain `pytest`) so Python can find the `app` package.
+- Use `python -m pytest` (not plain `pytest`) so Python can find the `app` package.
+- Start the database first (see "Run the database"). The API tests run against the real PostgreSQL on `127.0.0.1` and read `DATABASE_URL` from `.env`. If the database cannot be reached they are skipped with a message, and the fee tests still run.
+- Each API test creates its own customer, recipient and transfers, and deletes them afterwards, so the sample data is left untouched.
 
 ## Run the database
 
