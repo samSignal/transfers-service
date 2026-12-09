@@ -1,9 +1,14 @@
 import os
 from collections.abc import Callable, Iterator
+from typing import TYPE_CHECKING
 
 import psycopg
 import pytest
 from dotenv import load_dotenv
+
+if TYPE_CHECKING:
+    # Only for type hints: this block is skipped at runtime (see the lazy import in `client`).
+    from fastapi.testclient import TestClient
 
 # Reads DATABASE_URL from .env. A real environment variable (for example in CI) wins over the file.
 load_dotenv()

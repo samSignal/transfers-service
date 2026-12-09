@@ -17,7 +17,7 @@ app = FastAPI(
     title="Transfers Service",
     version="0.1.0",
     description="Send USD to saved recipients. Fee: 3% of the amount, minimum 2.00. "
-    "Money values are strings such as \"12.00\". All errors look like "
+    'Money values are strings such as "12.00". All errors look like '
     '{"error": "...", "field": "..."}.',
 )
 
