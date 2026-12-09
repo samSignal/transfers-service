@@ -2,6 +2,19 @@
 
 First version of a simple money-transfer service (FastAPI + PostgreSQL).
 
+## Quick start
+
+Needs Docker Desktop. In PowerShell, from the project folder:
+
+```
+Copy-Item .env.example .env
+docker compose up --build
+```
+
+Before the second command, open `.env` and replace `change-me` with a password of your own, in both `POSTGRES_PASSWORD` and `DATABASE_URL`. Use only letters and digits so it is safe inside the URL.
+
+When the logs show the API running, open http://127.0.0.1:8000/docs (interactive docs) or http://127.0.0.1:8000/health. Stop with Ctrl+C, then `docker compose down`.
+
 ## Focus
 
 I focused on backend (a clean, validated API with thorough tests) because it's my strongest area.
@@ -19,7 +32,9 @@ I focused on backend (a clean, validated API with thorough tests) because it's m
 - `app/main.py` - the FastAPI app: thin routes and error handlers.
 - `tests/test_fees.py` - fee unit tests. API tests are not written yet.
 - `requirements.txt` / `requirements-dev.txt` - pinned dependencies (app / development).
-- `docker-compose.yml` - starts the PostgreSQL database (the API service is not added yet).
+- `docker-compose.yml` - starts the API and the PostgreSQL database.
+- `Dockerfile` - builds the API image (non-root user, no dev tools).
+- `.dockerignore` - keeps `.env`, `.git`, tests and the venv out of the image.
 - `.env.example` - template for the settings in `.env` (fake values only).
 
 ## Sample data
