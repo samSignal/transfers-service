@@ -80,6 +80,22 @@ def cancel_transfer(conn: Connection, transfer_id: int) -> Row:
     raise Conflict("Only PENDING transfers can be cancelled")
 
 
+def list_customers(conn: Connection) -> list[Row]:
+    """Return every customer (id and name only), in name order."""
+    return conn.execute("SELECT id, name FROM customers ORDER BY name, id").fetchall()
+
+
+def list_recipients(conn: Connection, customer_id: int) -> list[Row]:
+    """Return one customer's saved recipients (id and name only), in name order."""
+    customer = conn.execute("SELECT id FROM customers WHERE id = %s", (customer_id,)).fetchone()
+    if customer is None:
+        raise NotFound("Customer not found")
+    return conn.execute(
+        "SELECT id, name FROM recipients WHERE customer_id = %s ORDER BY name, id",
+        (customer_id,),
+    ).fetchall()
+
+
 def list_customer_transfers(
     conn: Connection, customer_id: int, status: str | None = None
 ) -> list[Row]:

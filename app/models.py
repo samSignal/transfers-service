@@ -40,6 +40,20 @@ class TransferOut(BaseModel):
         return f"{value:.2f}"
 
 
+class CustomerOut(BaseModel):
+    """A customer as shown in the demo page's dropdown."""
+
+    id: int
+    name: str
+
+
+class RecipientOut(BaseModel):
+    """A recipient as shown in the demo page's dropdown."""
+
+    id: int
+    name: str
+
+
 class ErrorOut(BaseModel):
     """The one error shape used by every error response."""
 

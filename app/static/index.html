@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transfers</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap">
+  <link rel="stylesheet" crossorigin="anonymous"
+        href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.1.1/css/pico.min.css"
+        integrity="sha384-L1dWfspMTHU/ApYnFiMz2QID/PlP1xCW9visvBdbEkOLkSSWsP6ZJWhPw6apiXxU">
+  <style>
+    /* Wiremit colours through Pico's variables. data-theme="light" on <html> keeps light mode. */
+    :root[data-theme="light"] {
+      --pico-font-family: "Inter", system-ui, sans-serif;
+      --pico-background-color: #faf8f5;
+      --pico-color: #171717;
+      --pico-card-background-color: #ffffff;
+      --pico-card-border-color: #e6e0d6;
+      --pico-h1-color: #022731;
+      --pico-h2-color: #022731;
+      --pico-h3-color: #022731;
+      --pico-h4-color: #022731;
+      --pico-h5-color: #022731;
+      --pico-h6-color: #022731;
+      /* Buttons: green fill with dark teal text and border (white text on this green fails). */
+      --pico-primary: #022731;
+      --pico-primary-background: #17cf17;
+      --pico-primary-border: #022731;
+      --pico-primary-underline: rgba(2, 39, 49, 0.5);
+      --pico-primary-hover: #011a21;
+      --pico-primary-hover-background: #12b812;
+      --pico-primary-hover-border: #022731;
+      --pico-primary-hover-underline: #011a21;
+      --pico-primary-focus: rgba(2, 39, 49, 0.55);
+      --pico-primary-inverse: #022731;
+      /* The Cancel buttons use Pico's "secondary" colours. */
+      --pico-secondary: #022731;
+      --pico-secondary-hover: #0b4a5c;
+      --pico-secondary-focus: rgba(2, 39, 49, 0.55);
+    }
+    article { border: 1px solid var(--pico-card-border-color); }
+    h1 { --pico-font-weight: 800; }
+    h2, button { --pico-font-weight: 600; }
+    td button { margin: 0; padding: 0.25rem 0.75rem; }
+  </style>
+</head>
+<body>
+<main class="container">
+  <header>
+    <h1>Transfers</h1>
+    <p>Send USD to a saved recipient. You pay the amount plus a 3% fee (minimum 2.00).</p>
+  </header>
+
+  <article>
+    <h2>Send money</h2>
+    <form id="send-form" novalidate>
+      <label for="customer-id">Customer</label>
+      <select id="customer-id"></select>
+      <small id="customer-id-error"></small>
+
+      <label for="recipient-id">Recipient</label>
+      <select id="recipient-id" disabled></select>
+      <small id="recipient-id-error"></small>
+
+      <label for="amount">Amount (USD, 10.00 to 1000.00)</label>
+      <input id="amount" inputmode="decimal" placeholder="100.00" autocomplete="off">
+      <small id="amount-error"></small>
+
+      <p id="preview" hidden>
+        <strong id="preview-values"></strong><br>
+        <small>Preview; final fee is calculated by the server</small>
+      </p>
+
+      <button type="submit" id="send-button">Send</button>
+    </form>
+    <p id="send-result" role="status"></p>
+  </article>
+
+  <article>
+    <h2>Transfers</h2>
+    <form id="list-form" novalidate>
+      <div class="grid">
+        <label>Customer
+          <select id="list-customer-id"></select>
+        </label>
+        <label>Status
+          <select id="status-filter">
+            <option value="">All</option>
+            <option>PENDING</option>
+            <option>PAID</option>
+            <option>FAILED</option>
+            <option>CANCELLED</option>
+          </select>
+        </label>
+      </div>
+      <button type="submit">Load</button>
+    </form>
+    <p id="list-message" role="status"></p>
+    <div class="overflow-auto">
+      <table>
+        <thead>
+          <tr><th>Ref</th><th>Amount</th><th>Fee</th><th>Total</th><th>Status</th><th>Date</th><th></th></tr>
+        </thead>
+        <tbody id="transfers-body"></tbody>
+      </table>
+    </div>
+  </article>
+</main>
+
+<script>
+  // Every value that comes from the API is written with textContent (never innerHTML).
+  const $ = (id) => document.getElementById(id);
+  const setText = (id, text) => { $(id).textContent = text; };
+  const FIELD_INPUTS = { customerId: "customer-id", recipientId: "recipient-id", amount: "amount" };
+
+  async function api(method, url, body) {
+    try {
+      const options = { method, headers: { "Content-Type": "application/json" } };
+      if (body) options.body = JSON.stringify(body);
+      const response = await fetch(url, options);
+      return { ok: response.ok, data: await response.json() };
+    } catch {
+      const error = "Could not reach the server. If you were sending money, check the Transfers list before trying again.";
+      return { ok: false, data: { error, field: null } };
+    }
+  }
+
+  // The dropdowns show names but hold ids; the ids are what the API receives.
+  function fillSelect(select, items, placeholder) {
+    select.replaceChildren(new Option(placeholder, ""));
+    for (const item of items) select.add(new Option(item.name, item.id));
+  }
+
+  async function loadCustomers() {
+    const { ok, data } = await api("GET", "/customers");
+    if (!ok) return setText("send-result", data.error);
+    fillSelect($("customer-id"), data, "Choose a customer");
+    fillSelect($("list-customer-id"), data, "Choose a customer");
+  }
+
+  async function loadRecipients() {
+    const customerId = $("customer-id").value;
+    const select = $("recipient-id");
+    fillSelect(select, [], "Choose a customer first");
+    select.disabled = true;
+    if (!customerId) return;
+    const { ok, data } = await api("GET", `/customers/${customerId}/recipients`);
+    if (customerId !== $("customer-id").value) return; // the user already picked someone else
+    if (!ok) return setText("send-result", data.error);
+    fillSelect(select, data, data.length ? "Choose a recipient" : "No saved recipients");
+    select.disabled = false;
+  }
+
+  // Preview maths uses whole cents, so no floating-point rounding can creep in.
+  function toCents(text) {
+    const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text.trim());
+    return match ? Number(match[1]) * 100 + Number((match[2] || "").padEnd(2, "0")) : null;
+  }
+  const formatCents = (cents) => `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
+  const feeInCents = (cents) => Math.max(200, Math.floor((cents * 3 + 50) / 100)); // 3%, half up, min 2.00
+
+  function updatePreview() {
+    const cents = toCents($("amount").value);
+    $("preview").hidden = cents === null;
+    if (cents === null) return;
+    const inRange = cents >= 1000 && cents <= 100000;
+    const fee = feeInCents(cents);
+    setText("preview-values", inRange
+      ? `Fee ${formatCents(fee)} USD. You pay ${formatCents(cents + fee)} USD.`
+      : "Amount must be between 10.00 and 1000.00.");
+  }
+
+  function clearFieldErrors() {
+    for (const id of Object.values(FIELD_INPUTS)) {
+      $(id).removeAttribute("aria-invalid");
+      setText(`${id}-error`, "");
+    }
+  }
+
+  function showSendError({ error, field }) {
+    const inputId = FIELD_INPUTS[field];
+    if (!inputId) return setText("send-result", error);
+    $(inputId).setAttribute("aria-invalid", "true");
+    setText(`${inputId}-error`, error.replace(/^\w+: /, "")); // drop the "amount: " prefix
+  }
+
+  const toId = (text) => (/^\d+$/.test(text.trim()) ? Number(text) : text.trim());
+
+  async function sendTransfer(event) {
+    event.preventDefault();
+    clearFieldErrors();
+    setText("send-result", "");
+    $("send-button").disabled = true; // stops a double click from sending twice
+    const body = { customerId: toId($("customer-id").value), recipientId: toId($("recipient-id").value),
+                   amount: $("amount").value.trim() };
+    const { ok, data } = await api("POST", "/transfers", body);
+    $("send-button").disabled = false;
+    if (!ok) return showSendError(data);
+    setText("send-result", `Transfer Ref ${data.id} created: amount ${data.amount} + fee ${data.fee} = total ${data.total}. Status: ${data.status}.`);
+  }
+
+  function addRow(transfer) {
+    const row = $("transfers-body").insertRow();
+    const date = new Date(transfer.createdAt).toLocaleString();
+    for (const value of [transfer.id, transfer.amount, transfer.fee, transfer.total, transfer.status, date]) {
+      row.insertCell().textContent = value;
+    }
+    if (transfer.status !== "PENDING") return;
+    const button = document.createElement("button");
+    button.textContent = "Cancel";
+    button.className = "outline secondary";
+    button.addEventListener("click", () => cancelTransfer(transfer.id));
+    row.insertCell().append(button);
+  }
+
+  async function loadTransfers(event) {
+    if (event) event.preventDefault();
+    const customerId = $("list-customer-id").value.trim();
+    if (!customerId) return setText("list-message", "Choose a customer.");
+    const status = $("status-filter").value;
+    const url = `/customers/${encodeURIComponent(customerId)}/transfers${status ? `?status=${status}` : ""}`;
+    const { ok, data } = await api("GET", url);
+    $("transfers-body").replaceChildren();
+    if (!ok) return setText("list-message", data.error);
+    data.forEach(addRow);
+    setText("list-message", data.length ? "" : "No transfers found.");
+  }
+
+  async function cancelTransfer(id) {
+    const { ok, data } = await api("PATCH", `/transfers/${id}/cancel`);
+    await loadTransfers(); // always reload, so the table shows the real status
+    setText("list-message", ok ? `Transfer ${id} cancelled.` : data.error);
+  }
+
+  $("customer-id").addEventListener("change", loadRecipients);
+  $("amount").addEventListener("input", updatePreview);
+  $("send-form").addEventListener("submit", sendTransfer);
+  $("list-form").addEventListener("submit", loadTransfers);
+
+  loadCustomers();
+  loadRecipients(); // sets the recipient dropdown's "Choose a customer first" text
+</script>
+</body>
+</html>

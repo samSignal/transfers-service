@@ -1,15 +1,16 @@
 import logging
+import pathlib
 from typing import Annotated, Any
 
 import psycopg
 from fastapi import Body, FastAPI, HTTPException, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import transfers
 from app.db import get_connection
-from app.models import ErrorOut, TransferCreate, TransferOut
+from app.models import CustomerOut, ErrorOut, RecipientOut, TransferCreate, TransferOut
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +61,11 @@ EXAMPLE_CANCELLED = {**EXAMPLE_TRANSFER, "status": "CANCELLED"}
 
 
 # ---------- Routes (thin: open a connection, call app/transfers.py) ----------
+
+
+@app.get("/", include_in_schema=False)  # the demo web page; not part of the API docs
+def home() -> FileResponse:
+    return FileResponse(pathlib.Path(__file__).parent / "static" / "index.html")
 
 
 @app.get(
@@ -136,6 +142,37 @@ def get_transfer(transfer_id: PositiveId) -> dict[str, Any]:
 def cancel_transfer(transfer_id: PositiveId) -> dict[str, Any]:
     with get_connection() as conn:
         return transfers.cancel_transfer(conn, transfer_id)
+
+
+# Extras beyond the brief: read-only lists that feed the demo page's dropdowns.
+@app.get(
+    "/customers",
+    response_model=list[CustomerOut],
+    summary="List customers (id and name)",
+    responses={200: success_doc("All customers, by name", [{"id": 1, "name": "Tendai Sample"}])},
+)
+def list_customers() -> list[dict[str, Any]]:
+    with get_connection() as conn:
+        return transfers.list_customers(conn)
+
+
+@app.get(
+    "/customers/{customer_id}/recipients",
+    response_model=list[RecipientOut],
+    summary="List a customer's saved recipients (id and name)",
+    responses={
+        200: success_doc("The customer's recipients, by name", [{"id": 1, "name": "Chipo Demo"}]),
+        400: error_doc(
+            "Id is not a positive whole number",
+            "customer_id: Input should be greater than 0",
+            "customer_id",
+        ),
+        404: error_doc("No customer with this id", "Customer not found"),
+    },
+)
+def list_customer_recipients(customer_id: PositiveId) -> list[dict[str, Any]]:
+    with get_connection() as conn:
+        return transfers.list_recipients(conn, customer_id)
 
 
 @app.get(
